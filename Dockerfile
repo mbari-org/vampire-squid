@@ -19,6 +19,9 @@ RUN mkdir -p ${APP_HOME}
 
 COPY vampire-squid/target/universal/stage/ ${APP_HOME}/
 
+# Mitigation for CVE-2026-114938 (Java4Shell): disable the vulnerable Base64 intrinsic
+ENV JAVA_TOOL_OPTIONS="-XX:-UseBASE64Intrinsics"
+
 EXPOSE 8080
 
 ENTRYPOINT $APP_HOME/bin/vampire-squid
