@@ -17,29 +17,26 @@
 package org.mbari.vampiresquid.etc.circe
 
 import org.mbari.vampiresquid.domain.LastUpdatedTime
-import CirceCodecs.{given, *}
+import CirceCodecs.{*, given}
 import java.time.Instant
 import org.mbari.vampiresquid.domain.Media
 import java.util.HexFormat
 
-
 class CirceCodecsSuite extends munit.FunSuite:
 
     test("stringify"):
-        val lut = LastUpdatedTime(Instant.parse("2021-01-01T00:00:00Z"))
+        val lut  = LastUpdatedTime(Instant.parse("2021-01-01T00:00:00Z"))
         val json = lut.stringify
         assert(json != null)
         assertEquals(json, """{"timestamp":"2021-01-01T00:00:00Z"}""")
 
-
     test("reify"):
         val json = """{"timestamp":"2021-01-01T00:00:00Z"}"""
         json.reify[LastUpdatedTime] match
-            case Left(_) => fail("Failed to parse json")
+            case Left(_)    => fail("Failed to parse json")
             case Right(lut) =>
                 assert(lut != null)
                 assertEquals(lut.timestamp, Instant.parse("2021-01-01T00:00:00Z"))
-
 
     test("reify media w/ base64 sha512"):
         val json = """
@@ -60,13 +57,16 @@ class CirceCodecsSuite extends munit.FunSuite:
         }
         """
         json.reify[Media] match
-            case Left(err) => fail(s"Failed to parse json: $err")
+            case Left(err)    => fail(s"Failed to parse json: $err")
             case Right(media) =>
                 assert(media != null)
                 val expectedSha512 =
-                    java.util.Base64.getDecoder.decode(
-                        "4mBrR7GSs3uUElY7vNOy077LG5INAmfd3CtY0/dLAKKxeS3YgnsKVE3tGR0yMqFZJQL/2dNRJtR3OFZIJxtLyA=="
-                    )
+                    java.util
+                        .Base64
+                        .getDecoder
+                        .decode(
+                            "4mBrR7GSs3uUElY7vNOy077LG5INAmfd3CtY0/dLAKKxeS3YgnsKVE3tGR0yMqFZJQL/2dNRJtR3OFZIJxtLyA=="
+                        )
                 assert(media.sha512.isDefined)
                 assertEquals(media.sha512.get.toSeq, expectedSha512.toSeq)
 
@@ -89,14 +89,13 @@ class CirceCodecsSuite extends munit.FunSuite:
         }
         """
         json.reify[Media] match
-            case Left(err) => fail(s"Failed to parse json: $err")
+            case Left(err)    => fail(s"Failed to parse json: $err")
             case Right(media) =>
                 assert(media != null)
-                val expectedSha512 = HexFormat.of().parseHex(
+                val expectedSha512 = HexFormat
+                    .of()
+                    .parseHex(
                         "49C64CFC24A17F06348A38E8BDFF1998FFD2C16ABE94FF8393F90C4ED629F6DA45289C7FAE2852F21A751A3A08927AD52CAB1FFE885A12845650ED83105A3C6C"
                     )
                 assert(media.sha512.isDefined)
                 assertEquals(media.sha512.get.toSeq, expectedSha512.toSeq)
-
-
-

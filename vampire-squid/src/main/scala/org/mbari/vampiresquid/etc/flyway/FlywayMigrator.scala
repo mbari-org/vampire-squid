@@ -36,14 +36,13 @@ object FlywayMigrator:
                 case Databases.DatabaseType.PostgreSQL => "classpath:/db/migrations/postgres"
                 case _                                 => throw new IllegalArgumentException(s"Unsupported database type: $databaseType")
 
-
             log.atInfo.log(s"Starting database migrations on ${databaseParams.url} using SQL in $location")
             val flyway = Flyway
                 .configure()
                 .table("schema_history_vampiresquid") // name of the metadata table
-                .locations(location) // migration scripts location
+                .locations(location)                  // migration scripts location
                 .dataSource(databaseParams.url, databaseParams.user, databaseParams.password)
-                .baselineOnMigrate(true) // this makes Flyway baseline if no metadata table exists
+                .baselineOnMigrate(true)              // this makes Flyway baseline if no metadata table exists
                 .load()
 
             val result = flyway.migrate()

@@ -22,7 +22,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.time.{Duration, Instant}
 import java.util.concurrent.TimeUnit
-import scala.concurrent.{Await, ExecutionContext, duration}
+import scala.concurrent.{duration, Await, ExecutionContext}
 import scala.util.Random
 
 /**

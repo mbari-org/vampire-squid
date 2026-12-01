@@ -45,9 +45,10 @@ class MediaEndpoints(mediaController: MediaController, jwtService: JwtService)(u
         ec: ExecutionContext
     ): Future[Either[ErrorMsg, Media]] =
         f.transform:
-            case Success(Some(m)) => scala.util.Success(Right(m))
-            case Success(None)    => scala.util.Success(Left(NotFound("Media not found")))
-            case Failure(e)       => scala.util.Success(Left(ServerError(e.getMessage)))
+            case Success(Some(m))                     => scala.util.Success(Right(m))
+            case Success(None)                        => scala.util.Success(Left(NotFound("Media not found")))
+            case Failure(e: IllegalArgumentException) => scala.util.Success(Left(BadRequest(e.getMessage)))
+            case Failure(e)                           => scala.util.Success(Left(ServerError(e.getMessage)))
 
     // POST v1/media ----------------------------------------
     // val createMedia: Endpoint[Option[String], Map[String, String], ErrorMsg, Media, Any] =
@@ -294,8 +295,9 @@ class MediaEndpoints(mediaController: MediaController, jwtService: JwtService)(u
                         .map(_.toList)
                 )
             )
-            
-    val findConcurrentMediaByVideoReferenceUuidAtTimestamp: Endpoint[Unit, (UUID, Instant), ErrorMsg, List[Media], Any] =
+
+    val findConcurrentMediaByVideoReferenceUuidAtTimestamp
+        : Endpoint[Unit, (UUID, Instant), ErrorMsg, List[Media], Any] =
         openEndpoint
             .get
             .in(
@@ -307,11 +309,14 @@ class MediaEndpoints(mediaController: MediaController, jwtService: JwtService)(u
             .name("findConcurrentMediaByVideoReferenceUuidAtTimestamp")
             .description("Find concurrent media by videoReferenceUuid at a specific timestamp")
             .tag("media")
-            
+
     val findConcurrentMediaByVideoReferenceUuidAtTimestampImpl: ServerEndpoint[Any, Future] =
         findConcurrentMediaByVideoReferenceUuidAtTimestamp
             .serverLogic((videoReferenceUuid: UUID, timestamp: Instant) =>
-                log.atTrace.log("findConcurrentByVideoReferenceUuidAtTimestamp received " + videoReferenceUuid + " " + timestamp)
+                log.atTrace
+                    .log(
+                        "findConcurrentByVideoReferenceUuidAtTimestamp received " + videoReferenceUuid + " " + timestamp
+                    )
                 handleErrors(
                     mediaController
                         .findConcurrentAtTimestamp(videoReferenceUuid, timestamp)

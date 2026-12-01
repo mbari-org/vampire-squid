@@ -554,8 +554,8 @@ trait MediaEndpointsITSuite extends EndpointsSuite:
         )
 
     /**
-     * Builds a video sequence with 10 videos, each with 2 video references. Videos 0-4 start at t0 + n * 100s and
-     * last 1000s (so they overlap each other). Videos 5-9 start at t1 + n * 100s and last 100s.
+     * Builds a video sequence with 10 videos, each with 2 video references. Videos 0-4 start at t0 + n * 100s and last
+     * 1000s (so they overlap each other). Videos 5-9 start at t1 + n * 100s and last 100s.
      * @return
      *   (the saved video sequence, the uuid of a video reference in video 0, t0, t1)
      */
@@ -605,7 +605,9 @@ trait MediaEndpointsITSuite extends EndpointsSuite:
                 assert(xs.forall(_.contains(ts)))
         )
 
-    test("findConcurrentMediaByVideoReferenceUuidAtTimestamp - excludes the source when it does not contain the timestamp"):
+    test(
+        "findConcurrentMediaByVideoReferenceUuidAtTimestamp - excludes the source when it does not contain the timestamp"
+    ):
         val (_, uuid, t0, _) = buildConcurrentFixture()
         val ts               = t0.plusSeconds(1050) // video 0 ends at t0 + 1000s. Videos 1-4 match
 
@@ -620,7 +622,9 @@ trait MediaEndpointsITSuite extends EndpointsSuite:
                 assert(!xs.exists(_.video_reference_uuid.contains(uuid)))
         )
 
-    test("findConcurrentMediaByVideoReferenceUuidAtTimestamp - ignores non-concurrent media that contain the timestamp"):
+    test(
+        "findConcurrentMediaByVideoReferenceUuidAtTimestamp - ignores non-concurrent media that contain the timestamp"
+    ):
         val (_, uuid, _, t1) = buildConcurrentFixture()
         val ts               = t1.plusSeconds(550) // inside video 5, but video 5 does not overlap video 0
 

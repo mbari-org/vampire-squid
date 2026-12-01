@@ -158,6 +158,187 @@ trait MediaControllerITSuite extends BaseDAOSuite:
         assert(opt.isDefined)
         assertSameValues(opt.get, m1)
 
+    /** Asserts that two media are identical, including all of their UUIDs. */
+    def assertUnchanged(expected: Media, obtained: Media): Unit =
+        assertSameValues(obtained, expected)
+        assertEquals(obtained.video_sequence_uuid, expected.video_sequence_uuid)
+        assertEquals(obtained.video_uuid, expected.video_uuid)
+        assertEquals(obtained.video_reference_uuid, expected.video_reference_uuid)
+
+    /**
+     * Creates a single video sequence containing `numVideos` videos, each with `numVideoRefs` video references, and
+     * returns the persisted media grouped by video name.
+     */
+    def createMediaGroupedByVideo(numVideos: Int, numVideoRefs: Int): Map[String, Seq[Media]] =
+        val vs = TestUtils.create(1, numVideos, numVideoRefs).head
+        val xs = exec(controller.findByVideoSequenceName(vs.getName)).toSeq
+        assertEquals(xs.size, numVideos * numVideoRefs)
+        xs.groupBy(_.video_name.get)
+
+    /**
+     * Verifies the result of moving `target` to a new video. `others` are the media that shared `target`'s original
+     * video; they must be completely untouched.
+     */
+    def assertMovedToNewVideo(target: Media, others: Seq[Media], updated: Media, expected: Media): Unit =
+        // The updated media keeps its identity but gets a brand new video
+        assertEquals(updated.video_reference_uuid, target.video_reference_uuid)
+        assertEquals(updated.video_sequence_uuid, target.video_sequence_uuid)
+        assert(updated.video_uuid.isDefined)
+        assertNotEquals(updated.video_uuid, target.video_uuid)
+        assertSameValues(updated, expected)
+
+        // The persisted state matches what was returned
+        val persisted = exec(controller.findByVideoReferenceUuid(target.video_reference_uuid.get))
+        assert(persisted.isDefined)
+        assertUnchanged(updated, persisted.get)
+
+        // The other media on the original video are untouched
+        for m <- others do
+            val opt = exec(controller.findByVideoReferenceUuid(m.video_reference_uuid.get))
+            assert(opt.isDefined, s"Missing video reference ${m.video_reference_uuid}")
+            assertUnchanged(m, opt.get)
+
+        // The original video still holds the others; the new video holds only the target
+        val oldVideoMedia = exec(controller.findByVideoName(target.video_name.get)).toSeq
+        assertEquals(
+            oldVideoMedia.flatMap(_.video_reference_uuid).toSet,
+            others.flatMap(_.video_reference_uuid).toSet
+        )
+        val newVideoMedia = exec(controller.findByVideoName(expected.video_name.get)).toSeq
+        assertEquals(newVideoMedia.flatMap(_.video_reference_uuid), Seq(target.video_reference_uuid.get))
+
+    test("updateMedia moves one of four video references to a new video without changing the others"):
+        val grouped        = createMediaGroupedByVideo(1, 4)
+        val all            = grouped.values.head
+        val target +: rest = all: @unchecked
+        val expected       = target.copy(
+            video_name = Some(s"${target.video_name.get}-moved"),
+            start_timestamp = Some(target.start_timestamp.get.plusSeconds(3600)),
+            duration_millis = Some(target.duration_millis.get + 60000L)
+        )
+        val opt            = exec(controller.updateMedia(expected))
+        assert(opt.isDefined)
+        assertMovedToNewVideo(target, rest, opt.get, expected)
+
+    test("findAndUpdateMedia moves one of four video references to a new video without changing the others"):
+        val grouped        = createMediaGroupedByVideo(1, 4)
+        val all            = grouped.values.head
+        val target +: rest = all: @unchecked
+        val expected       = target.copy(
+            video_name = Some(s"${target.video_name.get}-moved"),
+            start_timestamp = Some(target.start_timestamp.get.plusSeconds(3600)),
+            duration_millis = Some(target.duration_millis.get + 60000L)
+        )
+        val opt            = exec(
+            controller.findAndUpdateMedia(d => d.findByUUID(target.video_reference_uuid.get), expected)
+        )
+        assert(opt.isDefined)
+        assertMovedToNewVideo(target, rest, opt.get, expected)
+
+    test("updateMedia moves one of four video references to an existing matching video without changing the others"):
+        val grouped           = createMediaGroupedByVideo(2, 4)
+        val Seq(source, dest) = grouped.values.toSeq: @unchecked
+        val target +: rest    = source: @unchecked
+        val destHead          = dest.head
+        val expected          = target.copy(
+            video_name = destHead.video_name,
+            start_timestamp = destHead.start_timestamp,
+            duration_millis = destHead.duration_millis,
+            video_description = destHead.video_description
+        )
+        val opt               = exec(controller.updateMedia(expected))
+        assert(opt.isDefined)
+        val updated           = opt.get
+
+        // Keeps its own uuid but now belongs to the existing destination video
+        assertEquals(updated.video_reference_uuid, target.video_reference_uuid)
+        assertEquals(updated.video_sequence_uuid, target.video_sequence_uuid)
+        assertEquals(updated.video_uuid, destHead.video_uuid)
+        assertSameValues(updated, expected)
+
+        val persisted = exec(controller.findByVideoReferenceUuid(target.video_reference_uuid.get))
+        assert(persisted.isDefined)
+        assertUnchanged(updated, persisted.get)
+
+        // Nothing else changed, on either video
+        for m <- rest ++ dest do
+            val o = exec(controller.findByVideoReferenceUuid(m.video_reference_uuid.get))
+            assert(o.isDefined, s"Missing video reference ${m.video_reference_uuid}")
+            assertUnchanged(m, o.get)
+
+        val sourceMedia = exec(controller.findByVideoName(target.video_name.get)).toSeq
+        assertEquals(sourceMedia.flatMap(_.video_reference_uuid).toSet, rest.flatMap(_.video_reference_uuid).toSet)
+        val destMedia   = exec(controller.findByVideoName(destHead.video_name.get)).toSeq
+        assertEquals(
+            destMedia.flatMap(_.video_reference_uuid).toSet,
+            (dest :+ target).flatMap(_.video_reference_uuid).toSet
+        )
+
+    test("updateMedia throws when changing the start of a video shared with other video references"):
+        val all            = createMediaGroupedByVideo(1, 4).values.head
+        val target +: rest = all: @unchecked
+        val m1             = target.copy(start_timestamp = Some(target.start_timestamp.get.plusSeconds(10)))
+        intercept[IllegalArgumentException](exec(controller.updateMedia(m1)))
+        for m <- all do assertUnchanged(m, exec(controller.findByVideoReferenceUuid(m.video_reference_uuid.get)).get)
+
+    test("findAndUpdateMedia throws when changing the duration of a video shared with other video references"):
+        val all            = createMediaGroupedByVideo(1, 4).values.head
+        val target +: rest = all: @unchecked
+        val m1             = target.copy(duration_millis = Some(target.duration_millis.get + 1000L))
+        intercept[IllegalArgumentException](
+            exec(controller.findAndUpdateMedia(d => d.findByUUID(target.video_reference_uuid.get), m1))
+        )
+        for m <- all do assertUnchanged(m, exec(controller.findByVideoReferenceUuid(m.video_reference_uuid.get)).get)
+
+    test("updateMedia changes start and duration of a video with only one video reference"):
+        val target   = createMediaGroupedByVideo(1, 1).values.head.head
+        val expected = target.copy(
+            start_timestamp = Some(target.start_timestamp.get.plusSeconds(10)),
+            duration_millis = Some(target.duration_millis.get + 1000L)
+        )
+        val updated  = exec(controller.updateMedia(expected)).get
+        assertEquals(updated.video_uuid, target.video_uuid)
+        assertEquals(updated.video_reference_uuid, target.video_reference_uuid)
+        assertSameValues(updated, expected)
+        assertUnchanged(updated, exec(controller.findByVideoReferenceUuid(target.video_reference_uuid.get)).get)
+
+    test("updateMedia throws when moving to an existing video with references but a different start or duration"):
+        val grouped           = createMediaGroupedByVideo(2, 4)
+        val Seq(source, dest) = grouped.values.toSeq: @unchecked
+        val target            = source.head
+        val destHead          = dest.head
+        val newStart          = target.copy(
+            video_name = destHead.video_name,
+            start_timestamp = Some(destHead.start_timestamp.get.plusSeconds(10)),
+            duration_millis = destHead.duration_millis
+        )
+        intercept[IllegalArgumentException](exec(controller.updateMedia(newStart)))
+        val newDuration       = target.copy(
+            video_name = destHead.video_name,
+            start_timestamp = destHead.start_timestamp,
+            duration_millis = Some(destHead.duration_millis.get + 1000L)
+        )
+        intercept[IllegalArgumentException](exec(controller.updateMedia(newDuration)))
+        for m <- source ++ dest do
+            assertUnchanged(m, exec(controller.findByVideoReferenceUuid(m.video_reference_uuid.get)).get)
+
+    test("updateMedia moves to an existing video without references even with a different start and duration"):
+        val vs         = TestUtils.build(1, 2, 1).head
+        val emptyVideo = vs.getVideos.get(1)
+        emptyVideo.removeVideoReference(emptyVideo.getVideoReferences.get(0))
+        TestUtils.save(vs)
+        val target     = exec(controller.findByVideoSequenceName(vs.getName)).head
+        val expected   = target.copy(
+            video_name = Some(emptyVideo.getName),
+            start_timestamp = Some(emptyVideo.getStart.plusSeconds(10)),
+            duration_millis = Some(emptyVideo.getDuration.toMillis + 1000L)
+        )
+        val updated    = exec(controller.updateMedia(expected)).get
+        assertEquals(updated.video_uuid, Option(emptyVideo.getUuid))
+        assertEquals(updated.video_reference_uuid, target.video_reference_uuid)
+        assertSameValues(updated, expected)
+        assertUnchanged(updated, exec(controller.findByVideoReferenceUuid(target.video_reference_uuid.get)).get)
+
     test("moveVideoReference"):
         val m0 = createMedia()
         val m1 = createMedia()

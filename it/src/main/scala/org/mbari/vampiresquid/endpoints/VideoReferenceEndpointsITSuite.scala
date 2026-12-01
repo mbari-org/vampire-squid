@@ -17,7 +17,13 @@
 package org.mbari.vampiresquid.endpoints
 
 import org.mbari.vampiresquid.controllers.VideoReferenceController
-import org.mbari.vampiresquid.domain.{LastUpdatedTime, VideoReference, VideoReferenceCreate, VideoReferenceUpdate, VideoSequence}
+import org.mbari.vampiresquid.domain.{
+    LastUpdatedTime,
+    VideoReference,
+    VideoReferenceCreate,
+    VideoReferenceUpdate,
+    VideoSequence
+}
 import org.mbari.vampiresquid.etc.circe.CirceCodecs.*
 import org.mbari.vampiresquid.etc.circe.CirceCodecs.given
 import org.mbari.vampiresquid.etc.jwt.JwtService

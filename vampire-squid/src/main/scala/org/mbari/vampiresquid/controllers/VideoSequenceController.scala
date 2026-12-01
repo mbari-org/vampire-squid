@@ -40,7 +40,7 @@ class VideoSequenceController(val daoFactory: JPADAOFactory) extends BaseControl
 
     def findAllNames()(implicit ec: ExecutionContext): Future[Seq[String]] =
         execReadOnly(d => d.findAllNames().toSeq.sorted)
-        
+
     def findAllEmptyNames()(implicit ec: ExecutionContext): Future[Seq[String]] =
         execReadOnly(d => d.findEmptyNames().toSeq.sorted)
 

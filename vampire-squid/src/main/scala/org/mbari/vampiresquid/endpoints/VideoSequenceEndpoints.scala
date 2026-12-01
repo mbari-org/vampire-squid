@@ -56,8 +56,8 @@ class VideoSequenceEndpoints(controller: VideoSequenceController)(using ec: Exec
             .serverLogic { page =>
                 handleErrors(controller.findAll(page.offset.getOrElse(0), page.limit.getOrElse(100)))
             }
-            
-    val findEmptyVideoSequenceNames: Endpoint[Unit, Unit, ErrorMsg, List[String], Any] = 
+
+    val findEmptyVideoSequenceNames: Endpoint[Unit, Unit, ErrorMsg, List[String], Any] =
         openEndpoint
             .get
             .in("v1" / "videosequences" / "names" / "empty")
@@ -65,12 +65,10 @@ class VideoSequenceEndpoints(controller: VideoSequenceController)(using ec: Exec
             .name("findEmptyVideoSequenceNames")
             .description("Find all video sequence that do not contain any video references.")
             .tag("video sequences")
-            
+
     val findEmptyVideoSequenceNamesImpl: ServerEndpoint[Any, Future] =
         findEmptyVideoSequenceNames
-            .serverLogic(req => 
-                handleErrors(controller.findAllEmptyNames().map(_.toList))
-            )
+            .serverLogic(req => handleErrors(controller.findAllEmptyNames().map(_.toList)))
 
     // GET v1/videosequences/lastudpate/:uuid
     val findLastUpdateForVideoSequence: Endpoint[Unit, UUID, ErrorMsg, LastUpdatedTime, Any] =
@@ -277,7 +275,7 @@ class VideoSequenceEndpoints(controller: VideoSequenceController)(using ec: Exec
         findAllVideoSequences,
         createOneVideoSequence,
         updateOneVideoSequence,
-        deleteOneVideoSequence,
+        deleteOneVideoSequence
     )
 
     override def allImpl: List[ServerEndpoint[Any, Future]] = List(
@@ -287,10 +285,10 @@ class VideoSequenceEndpoints(controller: VideoSequenceController)(using ec: Exec
         findLastUpdateForVideoSequenceImpl,
         findVideoSequenceNamesByCameraIdImpl,
         findVideoSequenceByNameImpl,
-        findEmptyVideoSequenceNamesImpl,    
+        findEmptyVideoSequenceNamesImpl,
         findAllVideoSequenceNamesImpl,
         findVideoSequenceByVideoReferenceUuidImpl,
-        findVideoSequenceByUuidImpl,   
+        findVideoSequenceByUuidImpl,
         findAllVideoSequencesImpl,
         createOneVideoSequenceImpl,
         updateOneVideoSequenceImpl,

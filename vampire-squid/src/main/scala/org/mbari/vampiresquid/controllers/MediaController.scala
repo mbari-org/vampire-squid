@@ -284,7 +284,7 @@ class MediaController(val daoFactory: JPADAOFactory) extends BaseController:
                         vsDao.create(vss)
                         vss
                     case Some(vss) =>
-                        if (cameraId.isDefined && vss.getCameraID != cameraId.get) then
+                        if cameraId.isDefined && vss.getCameraID != cameraId.get then
                             log.atInfo
                                 .log(
                                     s"Changing cameraId from ${vss.getCameraID} to $cameraId for VideoSequence ${vss.getUuid}"
@@ -297,6 +297,23 @@ class MediaController(val daoFactory: JPADAOFactory) extends BaseController:
                 cameraId.foreach(vs.setCameraID)
                 videoSequenceDescription.foreach(vs.setDescription)
                 vs
+
+        /**
+         * Throws if applying `start`/`duration` would change an existing video that is shared with other video
+         * references. Changing it would silently alter the timing of those other media.
+         */
+        def requireNoSharedTimingChange(video: VideoEntity, videoReference: VideoReferenceEntity): Unit =
+            val startChanges    = start.exists(s => Option(video.getStart).forall(_.toEpochMilli != s.toEpochMilli))
+            val durationChanges =
+                duration.exists(d => Option(video.getDuration).forall(_.toMillis != d.toMillis))
+            if startChanges || durationChanges then
+                val hasOtherRefs = video.getVideoReferences.asScala.exists(_.getUuid != videoReference.getUuid)
+                if hasOtherRefs then
+                    throw new IllegalArgumentException(
+                        s"Video '${video.getName}' (${video.getUuid}) has other video references. Changing its " +
+                            s"start timestamp and/or duration would modify those as well. Use a new video name " +
+                            s"instead, or the existing start timestamp and duration."
+                    )
 
         def updateVideo(videoSequence: VideoSequenceEntity, videoReference: VideoReferenceEntity): VideoEntity =
             val newName = videoName.getOrElse(videoReference.getVideo.getName)
@@ -318,6 +335,7 @@ class MediaController(val daoFactory: JPADAOFactory) extends BaseController:
                         // vDao.create(vv)  // Don't need to actually call this. JPA creates this for us
                         vv
                     case Some(vv) =>
+                        requireNoSharedTimingChange(vv, videoReference)
                         start.foreach(vv.setStart)
                         duration.foreach(vv.setDuration)
                         videoDescription.foreach(vv.setDescription)
@@ -326,6 +344,7 @@ class MediaController(val daoFactory: JPADAOFactory) extends BaseController:
                         vv
             else
                 val v = videoReference.getVideo
+                requireNoSharedTimingChange(v, videoReference)
                 start.foreach(v.setStart)
                 duration.foreach(v.setDuration)
                 videoDescription.foreach(v.setDescription)
@@ -568,15 +587,18 @@ class MediaController(val daoFactory: JPADAOFactory) extends BaseController:
         f.onComplete(_ => dao.close())
         f
 
-
     /**
-     * Finds all videoreferences that overlap in time with the provided one, and filters them to 
-     * only those that contain the provided timestamp. Be aware that the returned media will 
-     * include the one with the matching UUID if it contains the timestamp.
-     * @param videoReferenceUuid The UUID for the videoreference of interest
-     * @param timestamp The timestamp of interest
-     * @param ec The execution context
-     * @return All videoreferences (as media) that overlap with the videoreference in time and contain the timestamp
+     * Finds all videoreferences that overlap in time with the provided one, and filters them to only those that contain
+     * the provided timestamp. Be aware that the returned media will include the one with the matching UUID if it
+     * contains the timestamp.
+     * @param videoReferenceUuid
+     *   The UUID for the videoreference of interest
+     * @param timestamp
+     *   The timestamp of interest
+     * @param ec
+     *   The execution context
+     * @return
+     *   All videoreferences (as media) that overlap with the videoreference in time and contain the timestamp
      */
     def findConcurrentAtTimestamp(
         videoReferenceUuid: UUID,

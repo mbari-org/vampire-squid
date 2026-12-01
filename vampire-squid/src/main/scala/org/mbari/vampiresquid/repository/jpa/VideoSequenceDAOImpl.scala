@@ -39,7 +39,7 @@ class VideoSequenceDAOImpl(entityManager: EntityManager)
     @Transient
     private val log = LoggerFactory.getLogger(getClass)
 
-    override def findEmptyNames(): Iterable[String] = 
+    override def findEmptyNames(): Iterable[String] =
         val query = entityManager.createNamedQuery("VideoSequence.listEmpty", classOf[VideoSequenceEntity])
         query
             .getResultList

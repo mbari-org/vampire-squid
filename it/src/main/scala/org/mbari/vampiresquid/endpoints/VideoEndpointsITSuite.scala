@@ -25,7 +25,7 @@ import org.mbari.vampiresquid.etc.sdk.FutureUtil.join
 import org.mbari.vampiresquid.repository.jpa.{AssertUtil, JPADAOFactory, TestUtils}
 import sttp.client3.circe.*
 import sttp.client3.testing.SttpBackendStub
-import sttp.client3.{UriContext, basicRequest}
+import sttp.client3.{basicRequest, UriContext}
 import sttp.model.StatusCode
 import sttp.tapir.server.stub.TapirStubInterpreter
 

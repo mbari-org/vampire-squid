@@ -47,7 +47,7 @@ import scala.util.Try
 
 object CirceCodecs:
 
-    private val hex = HexFormat.of()
+    private val hex           = HexFormat.of()
     private val base64Decoder = java.util.Base64.getDecoder()
 
     given Encoder[Array[Byte]] = new Encoder[Array[Byte]]:

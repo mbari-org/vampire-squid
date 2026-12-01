@@ -20,7 +20,6 @@ import jakarta.persistence.{EntityManager, FlushModeType}
 import org.slf4j.LoggerFactory
 import org.mbari.vampiresquid.etc.jdk.Logging.given
 
-
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
 
@@ -93,4 +92,3 @@ object extensions:
                 //     connection.setReadOnly(false)
                 // }
                 if transaction.isActive then transaction.rollback()
-
