@@ -1,18 +1,18 @@
 import java.net.URI
 import Dependencies.*
 
-Global / onChangedBuildSource := ReloadOnSourceChanges
+onChangedBuildSource := ReloadOnSourceChanges
 
-ThisBuild / javacOptions ++= Seq("-target", "25", "-source", "25")
-ThisBuild / licenses          := Seq("Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0"))
-ThisBuild / scalaVersion      := "3.10.0"
-ThisBuild / organization      := "org.mbari"
-ThisBuild / organizationName  := "Monterey Bay Aquarium Research Institute"
-ThisBuild / startYear         := Some(2021)
-ThisBuild / versionScheme     := Some("semver-spec")
-ThisBuild / semanticdbEnabled := true
-ThisBuild / semanticdbVersion := scalafixSemanticdb.revision
-ThisBuild / scalacOptions ++= Seq(
+javacOptions ++= Seq("-target", "25", "-source", "25")
+licenses          := Seq("Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0"))
+scalaVersion      := "3.10.1"
+organization      := "org.mbari"
+organizationName  := "Monterey Bay Aquarium Research Institute"
+startYear         := Some(2021)
+versionScheme     := Some("semver-spec")
+semanticdbEnabled := true
+semanticdbVersion := scalafixSemanticdb.revision
+scalacOptions ++= Seq(
     "-deprecation",    // Emit warning and location for usages of deprecated APIs.
     "-encoding",
     "UTF-8",           // yes, this is 2 args. Specify character encoding used by source files.
@@ -27,13 +27,13 @@ ThisBuild / scalacOptions ++= Seq(
     "-Wunused:imports" // Warn if an import selector is not referenced.
 )
 
-ThisBuild / Test / fork              := true
-ThisBuild / Test / parallelExecution := false
-ThisBuild / Test / testOptions ++= Seq(
+Test / fork              := true
+Test / parallelExecution := false
+Test / testOptions ++= Seq(
     Tests.Argument(TestFrameworks.MUnit, "-b"),
     Tests.Argument(TestFrameworks.MUnit, "--log=debug")
 )
-ThisBuild / Test / javaOptions ++= Seq(
+Test / javaOptions ++= Seq(
     "-Duser.timeszone=UTC"
 )
 
@@ -47,6 +47,9 @@ lazy val vampireSquid = (project in file("vampire-squid"))
     .settings(
         Seq(
             name                      := "vampire-squid",
+            // sbt 2 moves output to target/out/jvm/scala-<version>/<project>/. Keep `sbt stage`
+            // writing to annosaurus/target/universal/stage, which the Dockerfile and docs expect.
+            Universal / UniversalPlugin.autoImport.stagingDirectory := baseDirectory.value / "target" / "universal" / "stage",
             // https://stackoverflow.com/questions/22772812/using-sbt-native-packager-how-can-i-simply-prepend-a-directory-to-my-bash-scrip
             bashScriptExtraDefines ++= Seq(
                 """addJava "-Dconfig.file=${app_home}/../conf/application.conf"""",
@@ -58,9 +61,9 @@ lazy val vampireSquid = (project in file("vampire-squid"))
                 """call :add_java "-Dlogback.configurationFile=%APP_HOME%\conf\logback.xml"""",
                 """call :add_java "-Djava.util.logging.config.file=%APP_HOME%\conf\logging.properties""""
             ),
-            git.gitTagToVersionNumber := {
-                tag: String =>
-                    if (tag matches "[0-9]+\\..*") Some(tag) else None
+            git.gitTagToVersionNumber := { (gitTag: String) =>
+                if (gitTag.matches("[0-9]+\\..*")) Some(gitTag)
+                else None
             },
             git.useGitDescribe        := true,
             // licenses += ("Apache-2.0", URI.create("https://www.apache.org/licenses/LICENSE-2.0.txt").toURL),
